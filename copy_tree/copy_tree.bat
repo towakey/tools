@@ -47,6 +47,20 @@ function Get-FullPath([string]$Path) {
   return $p
 }
 
+function Test-ReparseInPath([string]$Path) {
+  $cur = Get-FullPath $Path
+  while ($true) {
+    if (Test-Path -LiteralPath $cur) {
+      $item = Get-Item -LiteralPath $cur -Force
+      if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { return $true }
+    }
+    $parent = Split-Path -Parent $cur
+    if ([string]::IsNullOrEmpty($parent) -or $parent -eq $cur) { break }
+    $cur = $parent
+  }
+  return $false
+}
+
 $source = if ($ArgSource) { $ArgSource } else { $env:CFG_SOURCE }
 $dest   = if ($ArgDest)   { $ArgDest }   else { $env:CFG_DEST }
 
@@ -69,6 +83,9 @@ if ($destKey -ieq $sourceKey -or
     $sourceKey.StartsWith($destKey + '\', [StringComparison]::OrdinalIgnoreCase)) {
   throw 'コピー元とコピー先が重なっています'
 }
+if ((Test-ReparseInPath $source) -or (Test-ReparseInPath $dest)) {
+  throw 'コピー元/コピー先にジャンクションまたはシンボリックリンクは使えません'
+}
 
 $excludeArgs = @()
 foreach ($item in (($env:CFG_EXCLUDE_DIRS -split ';'))) {
@@ -87,7 +104,7 @@ Write-Host "コピー元: $source"
 Write-Host "コピー先: $dest"
 if ($excludeArgs.Count -gt 0) { Write-Host "除外: $($excludeArgs -join '; ')" }
 
-$rcArgs = @($source, $dest, '/E', '/COPY:DAT', '/DCOPY:T', '/R:1', '/W:1', '/NFL', '/NDL', '/NP')
+$rcArgs = @($source, $dest, '/E', '/COPY:DAT', '/DCOPY:T', '/R:1', '/W:1', '/XJ', '/NFL', '/NDL', '/NP')
 if ($excludeArgs.Count -gt 0) {
   $rcArgs += '/XD'
   $rcArgs += $excludeArgs
