@@ -62,8 +62,12 @@ $dest   = Get-FullPath ($dest.Trim('"'))
 if (-not (Test-Path -LiteralPath $source -PathType Container)) {
   throw "コピー元フォルダがありません: $source"
 }
-if ($dest -ieq $source -or $dest.StartsWith($source + '\', [StringComparison]::OrdinalIgnoreCase)) {
-  throw 'コピー先をコピー元の中には作れません'
+$sourceKey = $source.TrimEnd('\')
+$destKey = $dest.TrimEnd('\')
+if ($destKey -ieq $sourceKey -or
+    $destKey.StartsWith($sourceKey + '\', [StringComparison]::OrdinalIgnoreCase) -or
+    $sourceKey.StartsWith($destKey + '\', [StringComparison]::OrdinalIgnoreCase)) {
+  throw 'コピー元とコピー先が重なっています'
 }
 
 $excludeArgs = @()
